@@ -121,3 +121,21 @@
 .file-picker-button{display:inline-flex;justify-content:center;align-items:center;cursor:pointer;margin:0!important;font-weight:700!important}
 .visually-hidden-file:focus-visible+.file-picker-button{outline:2px solid #121212;outline-offset:3px}
 @media(max-width:650px){.filter-field{min-width:100%;flex-basis:100%}.admin-filter-bar{gap:8px}}
+
+/* V29: per-template assessment instructions and pre-start acknowledgement */
+.instructions-editor{border:1px solid var(--line);border-radius:11px;padding:20px;background:var(--soft);margin:12px 0}
+.instructions-editor h3{font-size:16px;margin:0 0 8px}
+.instructions-editor textarea{min-height:135px;background:white}
+.instructions-card{max-width:880px;margin:0 auto;padding:30px}
+.instructions-card h2{font-size:22px;line-height:1.5;margin:0 0 8px;overflow-wrap:anywhere}
+.instructions-card h3{font-size:15px;margin:30px 0 13px}
+.instructions-content{border:1px solid var(--line);border-radius:10px;background:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9;font-size:14px;padding:20px;min-height:125px}
+.instructions-warning{border-left:3px solid var(--ink);background:#f8f8f8;padding:15px 18px;margin:22px 0;font-size:13px;line-height:1.75}
+.instructions-warning p{margin:7px 0 0}
+.instructions-confirm-label{display:flex;align-items:flex-start;gap:12px;padding:13px 0;font-size:14px;line-height:1.75;cursor:pointer}
+.instructions-confirm-label input{width:19px;height:19px;min-width:19px;min-height:19px;accent-color:#121212;margin:3px 0 0;padding:0}
+.instructions-actions{display:flex;justify-content:flex-end;gap:12px;flex-wrap:wrap;margin-top:20px}
+.instructions-actions .button{min-width:140px}
+.template-instructions-preview{border:1px solid var(--line);border-radius:9px;padding:15px;background:var(--soft);margin:12px 0 22px}
+.template-instructions-preview p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;font-size:13px;margin:8px 0 12px}
+@media(max-width:650px){.instructions-card,.instructions-editor{padding:16px}.instructions-actions{flex-direction:column}.instructions-actions .button{width:100%}}

@@ -40,6 +40,10 @@ const I18N = {
   candidateUploadLimit:'파일당 최대 50MB',overSize:'50MB를 초과했습니다.',uploadFail:'첨부파일 업로드/저장 실패',
   attachmentLink:'파일 다운로드',previewFail:'미리보기 불가',removeFile:'첨부 목록에서 제거',
   submitConfirm:'최종 제출하면 답안을 다시 확인하거나 수정할 수 없습니다. 제출하시겠습니까?',finishFail:'시험 종료에 실패했습니다.',
+  instructionsEyebrow:'BEFORE YOU BEGIN',instructionsTitle:'시험 안내 확인',instructionsSubtitle:'안내사항을 충분히 읽은 후 시험을 시작하세요. 안내 확인 중에는 시험 제한시간이 시작되지 않습니다.',
+  instructionsHeading:'시험별 안내사항',instructionsWarningTitle:'시험 시작 전 반드시 확인하세요',instructionsWarningBody:'시험을 시작하면 제한시간이 진행됩니다. 시험 중 새로고침·로그아웃·페이지 이탈 시 재입장할 수 없습니다.',
+  instructionsAgree:'시험 안내 및 응시 유의사항을 모두 확인했습니다.',instructionsBack:'시험 목록으로',instructionsStart:'동의하고 시험 시작 →',
+  instructionsDefault:'시험 안내가 별도로 등록되지 않았습니다. 문제를 확인한 뒤 안내된 제한시간 안에 답안을 작성하고 최종 제출해 주세요.',instructionsStartFail:'시험을 시작하지 못했습니다.',
  },
  en: {
   heroTitle:'AI Practical Assessment',step1:'01 · Sign in',step2:'02 · Complete the task',step3:'03 · Submit your work',
@@ -72,6 +76,10 @@ const I18N = {
   candidateUploadLimit:'Maximum 50 MB per file',overSize:'exceeds 50 MB.',uploadFail:'File upload or save failed',
   attachmentLink:'Download file',previewFail:'Preview unavailable',removeFile:'Remove attachment',
   submitConfirm:'Once submitted, you cannot view or edit your answers. Submit now?',finishFail:'Could not finalize the assessment.',
+  instructionsEyebrow:'BEFORE YOU BEGIN',instructionsTitle:'Review assessment instructions',instructionsSubtitle:'Read the instructions before starting. The assessment timer does not run while reviewing this page.',
+  instructionsHeading:'Assessment instructions',instructionsWarningTitle:'Important information before you begin',instructionsWarningBody:'Once you start, the time limit begins. Refreshing, signing out, or leaving the page will prevent re-entry.',
+  instructionsAgree:'I have read and understood the instructions and assessment rules.',instructionsBack:'Back to assessments',instructionsStart:'Agree and start assessment →',
+  instructionsDefault:'No additional instructions have been provided. Complete and submit your work within the assessment time limit.',instructionsStartFail:'Could not start the assessment.',
  }
 };
 let selectedLanguage = (() => { try { return localStorage.getItem(I18N_STORAGE_KEY) === 'en' ? 'en' : 'ko'; } catch { return 'ko'; } })();
@@ -100,8 +108,9 @@ function applyLanguage(){
  document.querySelectorAll('.language-choice').forEach(btn=>{btn.setAttribute('aria-pressed',String(btn.dataset.lang===current));});
  translateSaveIndicator();
  if(active&& !$('exam-view').hidden)$('progress-label').textContent=`${currentIndex+1} / ${activeQuestions.length} ${tr('questionUnit')}`;
+ if(pendingAssignment && !$('instructions-view').hidden)renderInstructions();
  const switcher=$('language-switch');
- if(switcher)switcher.hidden=profile?.role==='admin'||!['login','candidate','exam','finished'].some(v=>!$(v+'-view').hidden);
+ if(switcher)switcher.hidden=profile?.role==='admin'||!['login','candidate','instructions','exam','finished'].some(v=>!$(v+'-view').hidden);
  const user=$('header-user');if(user&&profile)user.textContent=`${profile.display_name} · ${profile.role==='admin'?'관리자':tr('candidateRole')}`;
  if(profile?.role==='candidate'&&!$('candidate-view').hidden){
    $('candidate-welcome').textContent=tr('welcome',{name:profile.display_name});renderCandidateList();
@@ -142,6 +151,7 @@ const slug = s => String(s).replace(/[^a-zA-Z0-9가-힣_.-]/g,'_').slice(0,65);
 const errorMessage = err => err?.message || String(err || '알 수 없는 오류');
 let api, profile=null, session=null, all={profiles:[],templates:[],questions:[],assignments:[],attempts:[],answers:[],bank:[]};
 let currentTab='candidates', active=null, activeQuestions=[], activeAnswers={}, currentIndex=0;
+let pendingAssignment=null, startingAssessment=false;
 let saveTimer=null,tickTimer=null,epoch=0, saving=Promise.resolve(), changedSeq=0, savedSeq=0;
 let timerExpired=false;
 let showClosedList=false;
@@ -190,7 +200,7 @@ function updateQuestionNumbers(){
 }
 
 function clearNotice(){ $('notice').hidden=true; }
-function view(name){['setup','login','admin','candidate','exam','finished'].forEach(k=>$(k+'-view').hidden=k!==name); $('header-actions').hidden=['setup','login'].includes(name);applyLanguage();clearNotice();window.scrollTo(0,0);}
+function view(name){['setup','login','admin','candidate','instructions','exam','finished'].forEach(k=>$(k+'-view').hidden=k!==name); $('header-actions').hidden=['setup','login'].includes(name);applyLanguage();clearNotice();window.scrollTo(0,0);}
 function check({data,error}) {if(error) throw error;return data;}
 function bool(v){return !!v;}
 function ensureAdmin(){if(profile?.role!=='admin') throw Error('관리자 전용 기능입니다.');}
@@ -252,6 +262,9 @@ function bindEvents(){
  $('close-bank-picker').addEventListener('click',()=>{$('bank-picker').hidden=true;});
  $('add-question').addEventListener('click',()=>addQuestionEditor());
  $('assignment-form').addEventListener('submit',createAssignment);
+ $('instructions-confirm').addEventListener('change',()=>{$('instructions-start').disabled=!$('instructions-confirm').checked||startingAssessment;});
+ $('instructions-back').addEventListener('click',()=>{if(startingAssessment)return;pendingAssignment=null;$('instructions-confirm').checked=false;view('candidate');});
+ $('instructions-start').addEventListener('click',()=>beginAssessment().catch(err=>{startingAssessment=false;$('instructions-start').disabled=!$('instructions-confirm').checked;notice(tr('instructionsStartFail')+' '+errorMessage(err),true);}));
  $('save-answer').addEventListener('click',()=>saveDraft(true));
  $('prev-question').addEventListener('click',()=>switchQuestion(currentIndex-1));
  $('next-question').addEventListener('click',()=>switchQuestion(currentIndex+1));
@@ -282,7 +295,7 @@ async function logout(){
  if(active){if(!confirm(tr('signOutConfirm')))return;
   try{await finishExam('logout',true);}catch(err){notice(tr('logoutFail')+' '+errorMessage(err),true);return;}
  }
- await api.auth.signOut();clearFinishedScreenPin();showClosedList=false;profile=null;session=null;active=null;clearInterval(tickTimer);clearTimeout(saveTimer);view('login');
+ await api.auth.signOut();clearFinishedScreenPin();showClosedList=false;profile=null;session=null;active=null;pendingAssignment=null;clearInterval(tickTimer);clearTimeout(saveTimer);view('login');
 }
 function selectTab(name){currentTab=name;document.querySelectorAll('.admin-tab').forEach(e=>e.classList.toggle('active',e.dataset.tab===name));
  ['candidates','templates','assignments','progress','submissions'].forEach(k=>$('admin-'+k).hidden=k!==name);
@@ -613,6 +626,7 @@ async function editTemplate(t){
  const {data:qs,error}=await api.from('questions').select('*').eq('template_id',t.id).order('sort_order');
  if(error)throw error;
  editingTemplate=t;$('template-title').value=t.title;$('template-position').value=t.position;
+ $('template-instructions-ko').value=t.instructions_ko||'';$('template-instructions-en').value=t.instructions_en||'';
  $('question-editors').replaceChildren();if(qs?.length)qs.forEach(q=>addQuestionEditor(q.body,q));else addQuestionEditor();
  $('template-form-heading').textContent='시험 템플릿 수정';$('template-save').textContent='변경사항 저장';$('template-cancel').hidden=false;
  $('template-form-heading').scrollIntoView({behavior:'smooth',block:'start'});
@@ -634,15 +648,16 @@ async function saveTemplate(ev){
   const editors=[...document.querySelectorAll('.question-editor')];if(!editors.length)throw Error('최소 1개 문항이 필요합니다.');
   const rows=editors.map((box,i)=>({box,id:box._questionId,body:box.querySelector('.question-text').value.trim(),order:i+1,files:[...box.querySelector('.question-files').files],keep:box._attachments,removed:box._removedPaths,bank:box._bankSourceId}));
   if(rows.some(x=>!x.body))throw Error('내용이 비어 있는 문항이 있습니다.');
+  const instructions={instructions_ko:$('template-instructions-ko').value.trim(),instructions_en:$('template-instructions-en').value.trim()};
   let t=editingTemplate;
   if(t){
    // Query live assignments, not the cached list: this protects concurrent admins.
    const {data:assigned,error}=await api.from('assignments').select('id').eq('template_id',t.id).limit(1);
    if(error)throw error;
    if(assigned?.length)throw Error('템플릿 수정 중 시험 배정이 생성되었습니다. 데이터 보호를 위해 수정을 중단했습니다.');
-   check(await api.from('exam_templates').update({title:$('template-title').value.trim(),position:$('template-position').value.trim()}).eq('id',t.id));
+   check(await api.from('exam_templates').update({title:$('template-title').value.trim(),position:$('template-position').value.trim(),...instructions}).eq('id',t.id));
   }else{
-   t=check(await api.from('exam_templates').insert({title:$('template-title').value.trim(),position:$('template-position').value.trim()}).select().single());
+   t=check(await api.from('exam_templates').insert({title:$('template-title').value.trim(),position:$('template-position').value.trim(),...instructions}).select().single());
   }
   const oldQs=editingTemplate?check(await api.from('questions').select('id,attachments').eq('template_id',t.id)):[];
   const retainedIds=new Set();const pathsToRemove=[];
@@ -693,6 +708,11 @@ async function showTemplate(t){
  box.hidden=false;
  box.setAttribute('aria-busy','true');
  box.append(newEl('h3','',t.title),newEl('p','muted small',`지원 포지션: ${t.position}`));
+ const guide=newEl('div','template-instructions-preview');guide.append(newEl('strong','','시험별 응시 안내'));
+ for(const [label,value] of [['한국어',t.instructions_ko],['English',t.instructions_en]]){
+  guide.append(newEl('p','',`${label}: ${value?.trim()||'(미등록)'}`));
+ }
+ box.append(guide);
  const status=newEl('p','muted small','문항을 불러오는 중입니다…');
  box.append(status);
  try{
@@ -752,7 +772,7 @@ async function createAssignment(ev){ev.preventDefault();ensureAdmin();const form
  try{const start=new Date($('assign-start').value),end=new Date($('assign-end').value);
  if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||start>=end)throw Error('응시 시작·종료 시각을 확인하세요.');
  const template=getTemplate($('assign-template').value);if(!template)throw Error('시험 템플릿을 선택하세요.');
- check(await api.from('assignments').insert({candidate_id:$('assign-candidate').value,template_id:template.id,exam_title:template.title,available_from:start.toISOString(),available_until:end.toISOString(),duration_minutes:Number($('assign-duration').value)}));
+ check(await api.from('assignments').insert({candidate_id:$('assign-candidate').value,template_id:template.id,exam_title:template.title,available_from:start.toISOString(),available_until:end.toISOString(),duration_minutes:Number($('assign-duration').value),instructions_ko:template.instructions_ko||'',instructions_en:template.instructions_en||''}));
  await refreshAdmin();notice('시험 배정이 완료되었습니다.');
  }catch(err){notice(errorMessage(err),true);}finally{setBusy(form,false);}
 }
@@ -814,15 +834,49 @@ function renderCandidateList(){const list=$('candidate-exams');blank(list);
  list.append(row);
  }
 }
-async function startExam(a){if(active)return; if(!confirm(tr('startConfirm')))return;
- try{const t=check(await api.rpc('start_exam',{p_assignment:a.id}));
-  active={...a,...t};timerExpired=false;epoch++;changedSeq=0;savedSeq=0;activeAnswers={};
+// V29: displaying instructions does NOT create an attempt or start the server timer.
+function renderInstructions(){
+ const a=pendingAssignment;if(!a)return;
+ $('instructions-exam-title').textContent=a.exam_title;
+ $('instructions-exam-meta').textContent=`${tr('period')}: ${fmt(a.available_from)} ~ ${fmt(a.available_until)} · ${tr('duration')}: ${a.duration_minutes} ${language()==='en'?'min':'분'}`;
+ const primary=language()==='en'?(a.instructions_en||a.instructions_ko):(a.instructions_ko||a.instructions_en);
+ $('instructions-content').textContent=String(primary||'').trim()||tr('instructionsDefault');
+ $('instructions-start').disabled=!$('instructions-confirm').checked||startingAssessment;
+}
+function startExam(a){
+ if(active||startingAssessment||!a||getAttempt(a.id))return;
+ if(now()<Date.parse(a.available_from)||now()>=Date.parse(a.available_until)){notice(tr('statusExpired'),true);return;}
+ pendingAssignment=a;$('instructions-confirm').checked=false;renderInstructions();view('instructions');
+}
+async function beginAssessment(){
+ if(active||startingAssessment||!pendingAssignment||!$('instructions-confirm').checked)return;
+ const a=pendingAssignment;
+ if(now()<Date.parse(a.available_from)||now()>=Date.parse(a.available_until)){
+  notice(tr('statusExpired'),true);return;
+ }
+ startingAssessment=true;$('instructions-start').disabled=true;$('instructions-back').disabled=true;
+ let started=false;
+ try{
+  // After the RPC succeeds, a server-side attempt exists. Do NOT allow return to instructions.
+  const t=check(await api.rpc('start_exam',{p_assignment:a.id}));started=true;
+  active={...a,...t};pendingAssignment=null;timerExpired=false;epoch++;changedSeq=0;savedSeq=0;activeAnswers={};
   const qs=check(await api.from('questions').select('*').eq('template_id',a.template_id).order('sort_order'));
   activeQuestions=qs||[];if(!activeQuestions.length)throw Error(tr('questionLoadFail'));
-  const exam=check(await api.from('exam_templates').select('*').eq('id',a.template_id).single());
+  const exam=check(await api.from('exam_templates').select('position').eq('id',a.template_id).single());
   $('exam-position-label').textContent=exam.position;$('active-exam-title').textContent=a.exam_title;
   currentIndex=0;renderQuestion();view('exam');tick();tickTimer=setInterval(tick,1000);
- }catch(err){await refreshCandidate();notice(errorMessage(err),true);}
+ }catch(err){
+  if(started){
+   // Timer has already started. Never imply it is safe to return to the pre-start screen.
+   if(active){$('active-exam-title').textContent=a.exam_title;view('exam');tick();tickTimer=setInterval(tick,1000);}
+   notice(tr('questionLoadFail')+' '+errorMessage(err),true);
+  }else{
+   notice(tr('instructionsStartFail')+' '+errorMessage(err),true);
+  }
+ }finally{
+  startingAssessment=false;$('instructions-back').disabled=false;
+  $('instructions-start').disabled=!$('instructions-confirm').checked;
+ }
 }
 function draftFor(q){return activeAnswers[q.id]??(activeAnswers[q.id]={content:'',attachments:[]});}
 function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>saveDraft(false).catch(err=>{$('autosave-state').textContent=tr('saveError')+': '+errorMessage(err);}),900);}
