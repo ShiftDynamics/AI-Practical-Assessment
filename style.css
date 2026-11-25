@@ -139,3 +139,9 @@
 .template-instructions-preview{border:1px solid var(--line);border-radius:9px;padding:15px;background:var(--soft);margin:12px 0 22px}
 .template-instructions-preview p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;font-size:13px;margin:8px 0 12px}
 @media(max-width:650px){.instructions-card,.instructions-editor{padding:16px}.instructions-actions{flex-direction:column}.instructions-actions .button{width:100%}}
+
+/* V30: safe bold preview for per-exam guidance, consistent with question body. */
+.instructions-edit-preview{min-height:58px;border:1px solid var(--line);border-radius:9px;background:#fff;padding:14px 16px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.85;font-size:13px}
+.instructions-edit-preview strong,.instructions-content strong,.template-instructions-preview strong{font-weight:750}
+.instructions-toolbar{margin:8px 0 10px}
+.instruction-lang-label{font-weight:700}

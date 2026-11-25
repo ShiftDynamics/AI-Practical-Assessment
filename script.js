@@ -16,7 +16,7 @@ const I18N = {
   loginPlaceholder:'아이디',passwordPlaceholder:'비밀번호',
   assignedTitle:'배정된 시험',securityTitle:'시험 문제 보안 안내',
   securityBody:'시험 문제와 첨부자료를 외부에 유출하거나 복사·촬영·배포·공유하는 행위를 금지합니다.',
-  supportPrefix:'오류 또는 문의사항이 있으신 경우,',supportSuffix:'로 남겨주세요.',
+  supportPrefix:'오류 또는 문의사항이 있으신 경우,',supportSuffix:'로 메일을 남겨주세요.',
   leaveWarning:'시험 진행 중 새로고침·로그아웃·페이지 이탈 시 재접속할 수 없습니다.',
   timeRemaining:'남은 시간',examHelp:'AI 도구를 활용하여 실무 문제를 해결하고, 과정과 결과물을 제출하세요.',
   questionList:'문항 목록',answerLabel:'답안 작성',questionUnit:'문항',chooseFiles:'파일 선택',
@@ -237,6 +237,15 @@ function bindEvents(){
  $('bank-body').addEventListener('input',renderBankPreview);
  keepTextSelectionOnToolbarClick($('bank-bold'));
  $('bank-bold').addEventListener('click',()=>boldSelectedText($('bank-body')));
+ // V30: Korean and English exam-instruction emphasis controls.
+ for(const lang of ['ko','en']){
+  const textarea=$(`template-instructions-${lang}`);
+  const button=$(`instructions-bold-${lang}`);
+  keepTextSelectionOnToolbarClick(button);
+  button.addEventListener('click',()=>boldSelectedText(textarea));
+  textarea.addEventListener('input',()=>renderInstructionPreview(lang));
+ }
+
  $('bank-search').addEventListener('input',renderBankList);
  $('bank-category-filter').addEventListener('change',renderBankList);
  $('candidate-search').addEventListener('input',renderCandidates);
@@ -435,6 +444,14 @@ function keepTextSelectionOnToolbarClick(button){
  button.addEventListener('mousedown',event=>event.preventDefault());
 }
 function renderBankPreview(){const box=$('bank-preview');blank(box);box.append(formattedQuestion($('bank-body').value));}
+function renderInstructionPreview(lang){
+ const preview=$(`instructions-preview-${lang}`);
+ if(!preview)return;
+ blank(preview);
+ preview.append(formattedQuestion($(`template-instructions-${lang}`).value));
+}
+function renderInstructionPreviews(){renderInstructionPreview('ko');renderInstructionPreview('en');}
+
 function renderBankStoredFiles(){
  const host=$('bank-stored-files');blank(host);
  if(!bankSavedAttachments.length){host.append(newEl('p','file-hint','등록된 참고자료가 없습니다.'));return;}
@@ -614,7 +631,7 @@ function addQuestionEditor(text='',q=null,bank=null){
  return box;
 }
 function resetTemplateEditor(){
- editingTemplate=null;$('template-form').reset();$('question-editors').replaceChildren();addQuestionEditor();
+ editingTemplate=null;$('template-form').reset();$('question-editors').replaceChildren();addQuestionEditor();renderInstructionPreviews();
  $('template-form-heading').textContent='시험 템플릿 생성';$('template-save').textContent='시험 템플릿 저장 +';$('template-cancel').hidden=true;
 }
 async function editTemplate(t){
@@ -626,7 +643,7 @@ async function editTemplate(t){
  const {data:qs,error}=await api.from('questions').select('*').eq('template_id',t.id).order('sort_order');
  if(error)throw error;
  editingTemplate=t;$('template-title').value=t.title;$('template-position').value=t.position;
- $('template-instructions-ko').value=t.instructions_ko||'';$('template-instructions-en').value=t.instructions_en||'';
+ $('template-instructions-ko').value=t.instructions_ko||'';$('template-instructions-en').value=t.instructions_en||'';renderInstructionPreviews();
  $('question-editors').replaceChildren();if(qs?.length)qs.forEach(q=>addQuestionEditor(q.body,q));else addQuestionEditor();
  $('template-form-heading').textContent='시험 템플릿 수정';$('template-save').textContent='변경사항 저장';$('template-cancel').hidden=false;
  $('template-form-heading').scrollIntoView({behavior:'smooth',block:'start'});
@@ -710,7 +727,7 @@ async function showTemplate(t){
  box.append(newEl('h3','',t.title),newEl('p','muted small',`지원 포지션: ${t.position}`));
  const guide=newEl('div','template-instructions-preview');guide.append(newEl('strong','','시험별 응시 안내'));
  for(const [label,value] of [['한국어',t.instructions_ko],['English',t.instructions_en]]){
-  guide.append(newEl('p','',`${label}: ${value?.trim()||'(미등록)'}`));
+  const line=newEl('p');line.append(newEl('span','instruction-lang-label',`${label}: `));line.append(formattedQuestion(value?.trim()||'(미등록)'));guide.append(line);
  }
  box.append(guide);
  const status=newEl('p','muted small','문항을 불러오는 중입니다…');
@@ -840,7 +857,7 @@ function renderInstructions(){
  $('instructions-exam-title').textContent=a.exam_title;
  $('instructions-exam-meta').textContent=`${tr('period')}: ${fmt(a.available_from)} ~ ${fmt(a.available_until)} · ${tr('duration')}: ${a.duration_minutes} ${language()==='en'?'min':'분'}`;
  const primary=language()==='en'?(a.instructions_en||a.instructions_ko):(a.instructions_ko||a.instructions_en);
- $('instructions-content').textContent=String(primary||'').trim()||tr('instructionsDefault');
+ const instructionsContent=$('instructions-content');blank(instructionsContent);instructionsContent.append(formattedQuestion(String(primary||'').trim()||tr('instructionsDefault')));
  $('instructions-start').disabled=!$('instructions-confirm').checked||startingAssessment;
 }
 function startExam(a){
